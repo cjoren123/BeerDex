@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "811579448753",
+    "project_id": "beerdex-67df0",
+    "storage_bucket": "beerdex-67df0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:811579448753:android:452088ddc847dd640b7190",
+        "android_client_info": {
+          "package_name": "be.thomasmore.beerdex"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCdpYiOiYLMzaP-lv4u-f71e8OoqS00kGA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

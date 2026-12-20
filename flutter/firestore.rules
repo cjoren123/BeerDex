@@ -1,0 +1,78 @@
+rules_version = '2';
+
+// BeerDex – Firestore security rules (zoals het hoofdstuk Firestore security rules):
+// - beers en breweries: elke ingelogde gebruiker mag lezen, niemand schrijft vanuit de app
+//   (het seed-script gebruikt de Admin SDK en negeert deze regels).
+// - users/{uid}/...: alleen de eigenaar, met validatie van de velden.
+// Unity schrijft via de REST-API met het ID-token van de gebruiker, dus dezelfde regels gelden.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    match /beers/{beerId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /breweries/{breweryId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      function isProfile() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['username', 'email', 'birthDate', 'createdAt'])
+          && data.username is string
+          && data.username.size() >= 2 && data.username.size() <= 30
+          && data.email is string
+          && data.birthDate is timestamp;
+      }
+
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isProfile();
+      allow delete: if false;
+
+      // Favoriet, score, notitie en gevangen per bier.
+      match /beers/{beerId} {
+        function isBeerStatus() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['favorite', 'rating', 'note', 'caught', 'caughtAt', 'updatedAt'])
+            && (!('favorite' in data) || data.favorite is bool)
+            && (!('rating' in data) || (data.rating is int && data.rating >= 0 && data.rating <= 5))
+            && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+            && (!('caught' in data) || data.caught is bool)
+            && (!('caughtAt' in data) || data.caughtAt is timestamp)
+            && data.updatedAt is timestamp
+            && exists(/databases/$(database)/documents/beers/$(beerId));
+        }
+
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isBeerStatus();
+        allow delete: if false;
+      }
+
+      // Scangeschiedenis: alleen toevoegen, niet wijzigen.
+      match /scans/{scanId} {
+        function isScan() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['beerId', 'scannedAt'])
+            && data.beerId is string
+            && data.scannedAt is timestamp
+            && exists(/databases/$(database)/documents/beers/$(data.beerId));
+        }
+
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isScan();
+        allow update, delete: if false;
+      }
+    }
+  }
+}
