@@ -30,7 +30,7 @@ echte flesje, en met een veegbeweging gooi je er een bierdop naar. Raak = het bi
 ## Scripts (`Assets/BeerDex/Scripts`)
 | Script | Wat doet het |
 |---|---|
-| `BeerDatabase` | Leest `beers.json` (24 Belgische bieren + 19 brouwerijen) in een Dictionary. Bier van de dag. |
+| `BeerDatabase` | Leest `beers.json` (27 bieren + 20 brouwerijen) in een Dictionary. Bier van de dag. |
 | `UserDataManager` | Registreren (16+-check op geboortedatum), inloggen, automatisch inloggen (PlayerPrefs), verzameling, scangeschiedenis, favorieten, scores, notities. |
 | `BeerTarget` | Op elke Cylinder Target. `BeerFound`/`BeerLost`, kent de grootte van het flesje (SideLength, diameter). |
 | `ScanManager` | Bij herkenning: kaartje tonen, scan opslaan, tikken op het kaartje (raycast). |
@@ -63,6 +63,6 @@ zodat je het kaartje, de detailpagina en het vangspel (vegen met de muis) zonder
 1. Concept: scan een flesje, info in AR, vang het bier (Pokémon GO-stijl).
 2. Login/registratie met leeftijdscheck 16+, Home met bier van de dag en recent gescand.
 3. AR: Cylinder Target per etiket, kaartje zweeft (sinus) en draait naar je toe, tikken via raycast.
-4. Data: JSON met 24 bieren, gebruikersdata per account op de gsm; wat je in AR doet, zie je in Profiel en BeerDex.
+4. Data: JSON met 27 bieren, gebruikersdata per account op de gsm; wat je in AR doet, zie je in Profiel en BeerDex.
 5. Vangspel: sinus/cosinus-beweging, parabool van de dop, afstand = raak, confetti en geluid.
 6. Mijn BeerDex: silhouetten van nog niet gevangen bieren, filters op stijl en brouwerij.

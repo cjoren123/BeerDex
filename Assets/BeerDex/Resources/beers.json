@@ -18,7 +18,8 @@
     { "id": "het_anker", "name": "Brouwerij Het Anker", "town": "Mechelen", "founded": 1471, "website": "hetanker.be" },
     { "id": "palm", "name": "Brouwerij Palm", "town": "Londerzeel", "founded": 1747, "website": "palm.be" },
     { "id": "omer", "name": "Brouwerij Omer Vander Ghinste", "town": "Kortrijk", "founded": 1892, "website": "omervanderghinste.be" },
-    { "id": "cantillon", "name": "Brasserie Cantillon", "town": "Anderlecht", "founded": 1900, "website": "cantillon.be" }
+    { "id": "cantillon", "name": "Brasserie Cantillon", "town": "Anderlecht", "founded": 1900, "website": "cantillon.be" },
+    { "id": "het_ij", "name": "Brouwerij 't IJ", "town": "Amsterdam", "founded": 1985, "website": "brouwerijhetij.nl" }
   ],
   "beers": [
     { "id": "duvel", "name": "Duvel", "breweryId": "duvel_moortgat", "style": "Sterk blond", "abv": 8.5, "color": "#E8B93A", "bitter": 3, "sweet": 2, "fruity": 3, "malty": 2, "servingTemp": "5-7 °C", "glass": "Duvel-tulpglas", "description": "Goudblond, droog en verrassend sterk. De naam verwijst naar 'een echte duivel'. Hergist op de fles, dus schenk de gist niet mee uit." },
@@ -44,6 +45,9 @@
     { "id": "gouden_carolus_classic", "name": "Gouden Carolus Classic", "breweryId": "het_anker", "style": "Donker sterk", "abv": 8.5, "color": "#4E2413", "bitter": 2, "sweet": 3, "fruity": 2, "malty": 5, "servingTemp": "8-10 °C", "glass": "Gouden Carolus-kelk", "description": "Robijnrood Mechels bier genoemd naar de gouden munten van keizer Karel." },
     { "id": "palm", "name": "Palm", "breweryId": "palm", "style": "Belgische amber", "abv": 5.2, "color": "#C0702A", "bitter": 2, "sweet": 2, "fruity": 2, "malty": 3, "servingTemp": "5-6 °C", "glass": "Palm-kelk", "description": "Amberkleurig 'spéciale belge' met een zachte, moutige smaak. Het Brabants trekpaard staat op het etiket." },
     { "id": "omer", "name": "Omer Traditional Blond", "breweryId": "omer", "style": "Sterk blond", "abv": 8.0, "color": "#E7B544", "bitter": 3, "sweet": 2, "fruity": 3, "malty": 2, "servingTemp": "5-7 °C", "glass": "Omer-glas", "description": "Fris en fruitig blond uit West-Vlaanderen met een zachte bitterheid." },
-    { "id": "cantillon_gueuze", "name": "Cantillon Gueuze", "breweryId": "cantillon", "style": "Geuze (lambiek)", "abv": 5.0, "color": "#E2A640", "bitter": 1, "sweet": 1, "fruity": 3, "malty": 1, "servingTemp": "12-14 °C", "glass": "Geuzeglas", "description": "Spontaan gegist in Brussel: lambiek van 1, 2 en 3 jaar oud gemengd. Zuur, droog en complex." }
+    { "id": "cantillon_gueuze", "name": "Cantillon Gueuze", "breweryId": "cantillon", "style": "Geuze (lambiek)", "abv": 5.0, "color": "#E2A640", "bitter": 1, "sweet": 1, "fruity": 3, "malty": 1, "servingTemp": "12-14 °C", "glass": "Geuzeglas", "description": "Spontaan gegist in Brussel: lambiek van 1, 2 en 3 jaar oud gemengd. Zuur, droog en complex." },
+    { "id": "ijwit", "name": "IJwit", "breweryId": "het_ij", "style": "Witbier", "abv": 6.5, "color": "#F0DC9A", "bitter": 1, "sweet": 2, "fruity": 3, "malty": 2, "servingTemp": "4-6 °C", "glass": "Witbierglas", "description": "Troebel witbier uit Amsterdam, gebrouwen bij de molen De Gooyer. Zacht en kruidig met koriander en citroen. Het logo is een struisvogel." },
+    { "id": "zatte", "name": "Zatte Tripel", "breweryId": "het_ij", "style": "Tripel", "abv": 8.0, "color": "#E2A33C", "bitter": 3, "sweet": 2, "fruity": 3, "malty": 3, "servingTemp": "8-10 °C", "glass": "Tulpglas", "description": "Het eerste bier van Brouwerij 't IJ (1985). Een klassieke tripel: goudblond, fruitig en stevig." },
+    { "id": "goudblond_ei", "name": "Goudblond (gouden ei)", "breweryId": "", "style": "Goudblond", "abv": 6.8, "color": "#E6B34A", "bitter": 2, "sweet": 2, "fruity": 3, "malty": 2, "servingTemp": "6-8 °C", "glass": "Tulpglas", "description": "Goudblond bier met een gouden ei op het etiket. Vul hier de juiste naam en brouwerij in." }
   ]
 }
