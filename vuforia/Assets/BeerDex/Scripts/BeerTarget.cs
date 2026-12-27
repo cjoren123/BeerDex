@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Vuforia;
 
@@ -18,9 +19,33 @@ public class BeerTarget : MonoBehaviour
 
     public bool IsTracked { get; private set; }
 
+    // Alle targets in de scene, zodat ScanManager kan kijken welk etiket nu in beeld is
+    public static readonly List<BeerTarget> All = new List<BeerTarget>();
+
+    // Ziet de camera het etiket nu echt? Op de gsm blijft Vuforia een flesje "onthouden" als het uit beeld is
+    // (EXTENDED_TRACKED). IsTracked blijft dan waar, maar dit niet.
+    public bool IsLabelVisible
+    {
+        get { return observer != null ? observer.TargetStatus.Status == Status.TRACKED : IsTracked; }
+    }
+
+    // Ligt de plaats van het flesje binnen het camerabeeld?
+    public bool IsInView
+    {
+        get
+        {
+            Vector3 p = Camera.main.WorldToViewportPoint(WorldCenter);
+            return p.z > 0 && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1;
+        }
+    }
+
     private ObserverBehaviour observer;
     private ARInfoCard infoCard;
     private ScanManager scanManager;
+
+    void OnEnable() { All.Add(this); }
+
+    void OnDisable() { All.Remove(this); }
 
     void Start()
     {
@@ -40,7 +65,7 @@ public class BeerTarget : MonoBehaviour
     public void BeerLost()
     {
         IsTracked = false;
-        if (scanManager != null) scanManager.OnBeerLost(this);
+        // ScanManager wacht even en verbergt dan pas het kaartje
     }
 
     // ------------------------------------------------------------------ AR-infokaartje
@@ -50,7 +75,8 @@ public class BeerTarget : MonoBehaviour
         if (infoCard == null)
         {
             GameObject cardObject = new GameObject("ARInfoCard");
-            cardObject.transform.SetParent(transform, false);
+            // Los van het target: Vuforia zet alles onder een target meteen uit als het etiket even kwijt is,
+            // en dan zou het kaartje flikkeren. ScanManager beslist wanneer het weg mag.
             infoCard = cardObject.AddComponent<ARInfoCard>();
         }
         return infoCard;

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VuforiaUnityInfo version="7.0">
+    <TargetSet version="5.0" toolVersion="2.8.1">
+        <CylinderTarget name="stella_artois" version="3.0" targetId="b85e511875ac4598be374723750b6e4c" sideLength="0.068700" topDiameter="0.052000" bottomDiameter="0.052000" sideImage="stella_artois.Body_scaled.jpg"/>
+    </TargetSet>
+</VuforiaUnityInfo>

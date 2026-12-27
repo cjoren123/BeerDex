@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Draait een object (het AR-infokaartje) traag naar de camera, zoals de schildpad in Sea World (workshop 3).
 /// </summary>
+[DefaultExecutionOrder(1001)]   // na ARInfoCard, die het kaartje eerst verplaatst
 public class LookAtCamera : MonoBehaviour
 {
     public Transform arCamera;
@@ -11,7 +12,7 @@ public class LookAtCamera : MonoBehaviour
     public float turnSpeed = 6f;
     public bool keepUpright = true;
 
-    void Update()
+    void LateUpdate()
     {
         if (arCamera == null && Camera.main != null) arCamera = Camera.main.transform;
         if (arCamera == null) return;
@@ -23,7 +24,9 @@ public class LookAtCamera : MonoBehaviour
 
         if (lookDirection != Vector3.zero)
         {
-            Quaternion targetRotation = Quaternion.LookRotation(lookDirection);
+            // keepUpright: recht volgens de wereld. Anders: recht volgens het scherm.
+            Vector3 up = keepUpright ? Vector3.up : arCamera.up;
+            Quaternion targetRotation = Quaternion.LookRotation(lookDirection, up);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, Time.deltaTime * turnSpeed);
         }
     }

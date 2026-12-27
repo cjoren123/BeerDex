@@ -18,6 +18,13 @@ public class ScanManager : MonoBehaviour
     private SoundEffects sounds;
     private CatchGame catchGame;
 
+    [Tooltip("Zo lang (in seconden) blijft het kaartje staan als het etiket even kwijt is.")]
+    public float lostDelay = 1.5f;
+    [Tooltip("Zo lang als Vuforia het flesje nog volgt in beeld, maar het etiket even niet herkent.")]
+    public float extendedDelay = 4f;
+    private float lastSeenTime;   // wanneer zag de camera het etiket van CurrentTarget voor het laatst?
+    private BeerDexScreen album;
+
     private string lastScannedId;
     private float lastScanTime = -100;
 
@@ -39,20 +46,15 @@ public class ScanManager : MonoBehaviour
             CurrentBeer = null;
             lastScannedId = null;
         }
-        else
-        {
-            // Een flesje dat al in beeld was meteen tonen
-            foreach (BeerTarget t in FindObjectsByType<BeerTarget>(FindObjectsSortMode.None))
-            {
-                if (t.IsTracked) { OnBeerFound(t); break; }
-            }
-        }
     }
 
     public void OnBeerFound(BeerTarget target)
     {
         if (!scanningEnabled || bridge == null || !bridge.IsReady) return;
-        if (catchGame != null && catchGame.IsPlaying) return;
+
+        // Hetzelfde etiket was maar heel even kwijt: het kaartje staat er nog (of is weggeklikt), dus niets doen
+        if (target == CurrentTarget && CurrentBeer != null && CurrentBeer.id == target.beerId) return;
+        if (IsBusy) return;
 
         Beer beer = database.GetBeer(target.beerId);
         if (beer == null)
@@ -62,8 +64,11 @@ public class ScanManager : MonoBehaviour
             return;
         }
 
+        if (CurrentTarget != null && CurrentTarget != target) CurrentTarget.HideCard();
+        lastSeenTime = Time.time;
         CurrentTarget = target;
         CurrentBeer = beer;
+        bridge.NewCatchChance(beer.id);   // opnieuw gescand: een ontsnapt bier mag je nog eens proberen
         target.GetOrCreateCard().Show(beer, target, database, bridge);
 
         // Hetzelfde flesje dat even uit beeld was, tellen we niet opnieuw als scan
@@ -78,21 +83,51 @@ public class ScanManager : MonoBehaviour
         bridge.BeerFound(beer);
     }
 
-    public void OnBeerLost(BeerTarget target)
+    // Vangspel bezig of BeerDex open: dan niets verbergen en niets nieuws scannen
+    private bool IsBusy
     {
-        if (target != CurrentTarget) return;
-        if (catchGame != null && catchGame.IsPlaying) return;   // tijdens het vangen blijft het bier "actief"
-        target.HideCard();
+        get
+        {
+            if (album == null) album = GetComponent<BeerDexScreen>();
+            return (catchGame != null && catchGame.IsPlaying) || (album != null && album.IsOpen);
+        }
+    }
+
+    // Is het flesje echt weg? Dan verdwijnt het kaartje, en toont een nieuwe scan het opnieuw
+    // (ook als je het met het kruisje had gesloten).
+    private void CheckLost()
+    {
+        if (CurrentTarget.IsLabelVisible && CurrentTarget.IsInView) { lastSeenTime = Time.time; return; }
+
+        bool stillFollowed = CurrentTarget.IsTracked && CurrentTarget.IsInView;
+        if (Time.time - lastSeenTime < (stillFollowed ? extendedDelay : lostDelay)) return;
+        CurrentTarget.HideCard();
         CurrentTarget = null;
         CurrentBeer = null;
         if (bridge != null) bridge.BeerLost();
     }
 
+    // On Target Found komt op de gsm maar één keer (Vuforia blijft het flesje volgen).
+    // Daarom kijken we zelf of er een etiket in beeld is als we er geen meer hebben.
+    private void LookForLabel()
+    {
+        foreach (BeerTarget t in BeerTarget.All)
+        {
+            if (t == CurrentTarget || !t.IsLabelVisible || !t.IsInView || database.GetBeer(t.beerId) == null) continue;
+            OnBeerFound(t);
+            return;
+        }
+    }
+
     void Update()
     {
-        if (!scanningEnabled || CurrentTarget == null) return;
-        if (catchGame != null && catchGame.IsPlaying) return;
+        if (!scanningEnabled) return;
+        if (IsBusy) { lastSeenTime = Time.time; return; }   // het bier blijft "actief"
+        if (CurrentTarget != null) CheckLost();
+        if (CurrentTarget == null || Time.time - lastSeenTime > 0.5f) LookForLabel();
+        if (CurrentTarget == null) return;
         if (Pointer.current == null || !Pointer.current.press.wasPressedThisFrame) return;
+        if (album != null && album.Covers(Pointer.current.position.ReadValue())) return;
 
         Ray ray = Camera.main.ScreenPointToRay(Pointer.current.position.ReadValue());
         RaycastHit hit;
@@ -104,6 +139,14 @@ public class ScanManager : MonoBehaviour
                 if (sounds != null) sounds.Play(sounds.click);
             }
         }
+    }
+
+    // Na het vangspel het kaartje terug tonen, ook als het etiket net even kwijt is.
+    public void ShowCardAgain()
+    {
+        if (CurrentTarget == null || CurrentBeer == null) return;
+        lastSeenTime = Time.time;
+        CurrentTarget.GetOrCreateCard().Show(CurrentBeer, CurrentTarget, database, bridge);
     }
 
     // Kaartje opnieuw tekenen (bv. na vangen of als opslaan mislukt is).
@@ -118,6 +161,7 @@ public class ScanManager : MonoBehaviour
 #if UNITY_EDITOR
     // Alleen in de editor: een scan nabootsen zonder echt flesje.
     private BeerTarget simulatedTarget;
+    private GameObject simulatedBottle;
 
     public void SimulateScan(string beerId)
     {
@@ -130,10 +174,13 @@ public class ScanManager : MonoBehaviour
             simulatedTarget.hasMeasuredBounds = true;
             simulatedTarget.localSize = new Vector3(0.065f, 0.2f, 0.065f);
             simulatedTarget.localCenter = new Vector3(0, 0.1f, 0);
-            GameObject bottle = BottleBuilder.Build(go.transform, new Color(0.25f, 0.13f, 0.05f), Color.white, 0.2f);
-            bottle.name = "SimulatedBottle";
         }
-        if (CurrentTarget == simulatedTarget) simulatedTarget.BeerLost();
+        // Flesje met het etiket van dit bier, voorkant naar de camera
+        if (simulatedBottle != null) Destroy(simulatedBottle);
+        Beer beer = database.GetBeer(beerId);
+        simulatedBottle = BottleBuilder.Build(simulatedTarget.transform, beerId, beer != null ? beer.GetColor() : Color.white, 0.2f);
+        simulatedBottle.transform.localRotation = Quaternion.Euler(0, 180, 0);
+        if (CurrentTarget == simulatedTarget) CurrentTarget = null;   // telt als een nieuwe scan
         simulatedTarget.beerId = beerId;
         simulatedTarget.BeerFound();
     }
