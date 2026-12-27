@@ -139,6 +139,13 @@
       "founded": 1985,
       "website": "brouwerijhetij.nl",
       "city": "Amsterdam"
+    },
+    {
+      "id": "colruyt",
+      "name": "Colruyt Group",
+      "founded": 1928,
+      "website": "colruytgroup.com",
+      "city": "Halle"
     }
   ],
   "beers": [
@@ -573,6 +580,22 @@
       "glass": "Tulpglas",
       "description": "Goudblond bier met een gouden ei op het etiket. Vul hier de juiste naam en brouwerij in.",
       "breweryName": ""
+    },
+    {
+      "id": "cara_pils",
+      "name": "Cara Pils",
+      "breweryId": "colruyt",
+      "style": "Pils",
+      "abv": 4.7,
+      "color": "#F2CB55",
+      "bitter": 2,
+      "sweet": 1,
+      "fruity": 1,
+      "malty": 2,
+      "servingTemp": "3-5 °C",
+      "glass": "Pilsglas",
+      "description": "De bekende huispils van Colruyt. Een lichte, doordrinkbare pils met gerstemout.",
+      "breweryName": "Colruyt Group"
     }
   ]
 }

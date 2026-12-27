@@ -114,8 +114,7 @@ Flutter stuurt naar het GameObject `FlutterBridge` met `sendToUnity`; Unity antw
 |---|---|
 | `RequestReady` | elke seconde tot Unity klaar is |
 | `LoadBeers` | sessie (projectId, uid), alle bieren en de status van de gebruiker per bier |
-| `StartCatch` | knop "Vang dit bier!" |
-| `CommitSave` / `CancelSave` | vers ID-token voor één schrijfactie (of annuleren) |
+| `CommitSave` / `CancelSave` | ID-token voor één schrijfactie (of annuleren) |
 | `ClearSession` | AR-pagina gesloten |
 
 | Unity → Flutter | Betekenis |

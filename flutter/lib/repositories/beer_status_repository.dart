@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/beer_status.dart';
+import 'ar_changes.dart';
 
 /// Favorieten, scores, notities en gevangen bieren: users/{uid}/beers/{beerId}.
 class BeerStatusRepository {
@@ -13,12 +16,28 @@ class BeerStatusRepository {
   }
 
   Stream<Map<String, BeerStatus>> watchStatuses() {
-    return statuses.snapshots().map(
-      (snapshot) => {
-        for (final doc in snapshot.docs)
-          doc.id: BeerStatus.fromMap(doc.id, doc.data()),
-      },
-    );
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final snapshots = statuses.snapshots();
+    final arChanges = ArChanges.instance;
+
+    // snapshots() + wat er net in AR bewaard is, zodat een vangst meteen in het album staat
+    return Stream.multi((controller) {
+      Map<String, Map<String, dynamic>>? docs;
+      void send() {
+        if (docs != null) controller.add(arChanges.merge(uid, docs!));
+      }
+
+      final subscription = snapshots.listen((snapshot) {
+        docs = {for (final doc in snapshot.docs) doc.id: doc.data()};
+        arChanges.confirm(uid, docs!);
+        send();
+      }, onError: controller.addError);
+      arChanges.addListener(send);
+      controller.onCancel = () {
+        arChanges.removeListener(send);
+        return subscription.cancel();
+      };
+    });
   }
 
   Future<void> setFavorite(String beerId, {required bool favorite}) {
@@ -34,6 +53,11 @@ class BeerStatusRepository {
   }
 
   Future<void> _save(String beerId, Map<String, dynamic> fields) {
+    ArChanges.instance.forget(
+      FirebaseAuth.instance.currentUser!.uid,
+      beerId,
+      fields.keys,
+    );
     return statuses.doc(beerId).set({
       ...fields,
       'updatedAt': FieldValue.serverTimestamp(),

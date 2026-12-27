@@ -108,13 +108,16 @@ class _ProfilePageState extends State<ProfilePage> {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: StreamBuilder<int>(
                 stream: scanCountStream,
-                builder: (context, snapshot) => GridView.count(
-                  crossAxisCount: 2,
+                builder: (context, snapshot) => GridView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 1.8,
+                  // De vakjes groeien mee als de gsm grote letters gebruikt
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
+                    mainAxisExtent: 30 + MediaQuery.textScalerOf(context).scale(56),
+                  ),
                   children: [
                     _Stat(label: 'Gevangen', value: '${caught.length}/${beers.length}', color: AlbumColors.yellow),
                     _Stat(label: 'Stijlen', value: '$styles'),

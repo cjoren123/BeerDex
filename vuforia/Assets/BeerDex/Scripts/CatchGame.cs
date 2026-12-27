@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 /// Extra: het vangspel. Voor het echte flesje huppelt een 3D-flesje heen en weer
 /// (sinus en cosinus, zoals de vissen en de duikboot in Sea World). Veeg omhoog om een bierdop te gooien.
 /// Raak je het flesje (Vector3.Distance, zoals CheckDistanceDinos in Dino Battle), dan is het bier gevangen.
-/// Flutter start het spel met het bericht StartCatch; het resultaat gaat via BeerDexBridge naar Firestore.
+/// De knop "Vang dit bier!" op het AR-kaartje start het spel; het resultaat gaat via BeerDexBridge naar Firestore.
 /// </summary>
 public class CatchGame : MonoBehaviour
 {

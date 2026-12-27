@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <VuforiaUnityInfo version="7.0">
     <TargetSet version="5.0" toolVersion="2.8.1">
+        <CylinderTarget name="cara_pils" version="3.0" targetId="a7d3e3b67d4e4d75a44761539329528b" sideLength="0.068000" topDiameter="0.050000" bottomDiameter="0.050000" sideImage="cara_pils.Body_scaled.jpg"/>
         <CylinderTarget name="stella_artois" version="3.0" targetId="b85e511875ac4598be374723750b6e4c" sideLength="0.068700" topDiameter="0.052000" bottomDiameter="0.052000" sideImage="stella_artois.Body_scaled.jpg"/>
     </TargetSet>
 </VuforiaUnityInfo>
