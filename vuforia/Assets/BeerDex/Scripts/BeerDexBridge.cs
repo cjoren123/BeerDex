@@ -24,6 +24,7 @@ public class BeerDexBridge : MonoBehaviour
         public bool favorite;
         public int rating;
         public bool caught;
+        public bool escaped;   // vangspel verloren sinds de laatste scan (niet in Firestore)
     }
 
     class PendingWrite
@@ -57,11 +58,14 @@ public class BeerDexBridge : MonoBehaviour
         catchGame = GetComponent<CatchGame>();
     }
 
-#if UNITY_EDITOR
+    // Package Name van de losse Unity-testapp. In de Flutter-app is dat be.thomasmore.beerdex.
+    const string TestAppId = "com.beerdex.app";
+
     void Start()
     {
-        // In de editor is er geen Flutter: na 1 seconde laden we de testdata uit Resources/beers.json.
-        Invoke(nameof(StartEditorTest), 1f);
+        // In de editor en in de losse testapp (Build And Run) is er geen Flutter:
+        // na 1 seconde laden we de testdata uit Resources/beers.json.
+        if (Application.isEditor || Application.identifier == TestAppId) Invoke(nameof(StartEditorTest), 1f);
     }
 
     void StartEditorTest()
@@ -71,12 +75,56 @@ public class BeerDexBridge : MonoBehaviour
         sessionId = "editor";
         projectId = uid = "editor";
         database.LoadEditorTestData();
+        LoadTestData();
+        if (!Application.isEditor) Screen.orientation = ScreenOrientation.Portrait;
+        gameObject.AddComponent<BeerDexScreen>().Init(database, this);
         IsReady = true;
         scanManager.SetScanning(true);
         Debug.Log("BeerDex editor-test: " + database.Count + " bieren geladen. "
             + "Toets 1-9 = scan een bier, C = vangspel starten. Opslaan gebeurt alleen lokaal.");
     }
-#endif
+
+    // ------------------------------------------------------------------ testdata bewaren (zonder Flutter)
+
+    // In de Flutter-app staat dit in Firestore. De testapp heeft geen login, dus daar bewaren we het
+    // op de gsm zelf met PlayerPrefs, zodat je vangsten en sterren er nog zijn als je de app heropent.
+    const string TestDataKey = "beerdex_testdata";
+
+    void LoadTestData()
+    {
+        statuses.Clear();
+        string json = PlayerPrefs.GetString(TestDataKey, "");
+        if (json == "") return;
+        foreach (var pair in JObject.Parse(json))
+        {
+            statuses[pair.Key] = new BeerStatus {
+                favorite = (bool)pair.Value["favorite"],
+                rating = (int)pair.Value["rating"],
+                caught = (bool)pair.Value["caught"]
+            };
+        }
+    }
+
+    void SaveTestData()
+    {
+        var data = new JObject();
+        foreach (var pair in statuses)
+        {
+            data[pair.Key] = new JObject {
+                ["favorite"] = pair.Value.favorite, ["rating"] = pair.Value.rating, ["caught"] = pair.Value.caught
+            };
+        }
+        PlayerPrefs.SetString(TestDataKey, data.ToString(Newtonsoft.Json.Formatting.None));
+        PlayerPrefs.Save();
+    }
+
+    public void ClearTestData()
+    {
+        if (!editorTest) return;
+        statuses.Clear();
+        PlayerPrefs.DeleteKey(TestDataKey);
+        scanManager.RefreshCard();
+    }
 
     // ------------------------------------------------------------------ berichten naar Flutter
 
@@ -90,7 +138,8 @@ public class BeerDexBridge : MonoBehaviour
 #if UNITY_EDITOR
         Debug.Log(json); // Uitgaande berichten bevatten nooit een token.
 #else
-        SendToFlutter.Send(json);
+        if (editorTest) Debug.Log(json);   // losse testapp: geen Flutter om naar te sturen
+        else SendToFlutter.Send(json);
 #endif
     }
 
@@ -107,6 +156,7 @@ public class BeerDexBridge : MonoBehaviour
 
     public void CatchEnded(Beer beer, bool caught)
     {
+        if (!caught) Get(beer.id).escaped = true;
         Emit("catch", caught ? beer.name + " is gevangen!" : beer.name + " is ontsnapt...",
             beer.id, value: caught ? "caught" : "escaped");
     }
@@ -183,12 +233,19 @@ public class BeerDexBridge : MonoBehaviour
         StartCatchGame();
     }
 
-    void StartCatchGame()
+    // Ook opgeroepen door de knop "Vang dit bier!" op het AR-kaartje
+    public void StartCatchGame()
     {
         if (catchGame.IsPlaying) return;
         if (scanManager.CurrentTarget == null || scanManager.CurrentBeer == null)
         {
             Status("Scan eerst een flesje");
+            return;
+        }
+        string beerId = scanManager.CurrentBeer.id;
+        if (!CanCatch(beerId))
+        {
+            Status(IsCaught(beerId) ? "Dit bier heb je al gevangen" : "Ontsnapt! Scan het flesje opnieuw");
             return;
         }
         catchGame.StartGame(scanManager.CurrentTarget, scanManager.CurrentBeer);
@@ -242,6 +299,11 @@ public class BeerDexBridge : MonoBehaviour
     public int GetScore(string beerId) { return Get(beerId).rating; }
     public bool IsCaught(string beerId) { return Get(beerId).caught; }
 
+    public void NewCatchChance(string beerId) { Get(beerId).escaped = false; }
+
+    // Eén poging per scan: niet meer als het gevangen of ontsnapt is
+    public bool CanCatch(string beerId) { return !Get(beerId).caught && !Get(beerId).escaped; }
+
     public void ToggleFavorite(string beerId)
     {
         var s = Get(beerId);
@@ -293,6 +355,7 @@ public class BeerDexBridge : MonoBehaviour
         if (editorTest)
         {
             Debug.Log("Editor-test: zou opslaan: " + current.field + " = " + current.valueText + " voor " + current.beerId);
+            SaveTestData();
             WriteSucceeded();
             return;
         }

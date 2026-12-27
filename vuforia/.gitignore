@@ -119,3 +119,9 @@ InitTestScene*.unity*
 # Builds
 *.apk
 *.aab
+
+# Extra mappen van een Android-build, Vuforia-cache en editorinstellingen
+/*_BackUpThisFolder_ButDontShipItWithYourGame/
+/*_BurstDebugInformation_DoNotShip/
+/QCAR/
+/.vscode/

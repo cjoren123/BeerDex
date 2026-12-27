@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Extra: het vangspel. Naast het echte flesje huppelt een 3D-flesje heen en weer
+/// Extra: het vangspel. Voor het echte flesje huppelt een 3D-flesje heen en weer
 /// (sinus en cosinus, zoals de vissen en de duikboot in Sea World). Veeg omhoog om een bierdop te gooien.
 /// Raak je het flesje (Vector3.Distance, zoals CheckDistanceDinos in Dino Battle), dan is het bier gevangen.
 /// Flutter start het spel met het bericht StartCatch; het resultaat gaat via BeerDexBridge naar Firestore.
@@ -14,6 +14,8 @@ public class CatchGame : MonoBehaviour
     [Header("Spel")]
     public int caps = 3;
     public float flightTime = 0.55f;
+    [Tooltip("Hoogte van het 3D-flesje als deel van het scherm.")]
+    [Range(0.2f, 0.6f)] public float bottleOnScreen = 0.42f;
 
     [Header("Materialen (ingevuld door de setup)")]
     public Material bottleMaterial;
@@ -27,7 +29,9 @@ public class CatchGame : MonoBehaviour
     private GameObject bottle;
     private GameObject cap;
     private ParticleSystem confetti;
-    private Vector3 baseLocal;           // middelpunt van de huppelbaan, lokaal t.o.v. het target
+    private float distance;              // afstand van de camera tot het 3D-flesje
+    private float bottleHeight;          // hoogte van het 3D-flesje in wereldeenheden
+    private Vector2 anchor;              // onderkant van het flesje op het scherm (0 = midden, 0.5 = rand)
     private float speed;
     private float startTime;
     private bool capFlying;
@@ -46,8 +50,18 @@ public class CatchGame : MonoBehaviour
         if (bottleMaterial != null) BottleBuilder.BaseMaterial = bottleMaterial;
     }
 
-    // Wereldhoogte van het flesje waarmee we alles schalen
-    private float H { get { return target != null ? target.WorldHeight : 0.2f; } }
+    // Hoogte van het 3D-flesje: daarmee schalen we de rest van het spel
+    private float H { get { return bottleHeight; } }
+
+    // Grootte van het beeld op de afstand van het flesje
+    private Vector2 ViewSize
+    {
+        get
+        {
+            Matrix4x4 m = Camera.main.projectionMatrix;
+            return new Vector2(2f * distance / m.m00, 2f * distance / m.m11);
+        }
+    }
 
     public void StartGame(BeerTarget target, Beer beer)
     {
@@ -66,21 +80,17 @@ public class CatchGame : MonoBehaviour
 
         target.HideCard();
 
-        // Startpunt: op de tafel net vóór het echte flesje (richting camera), zodat het op een
-        // smal gsm-scherm (portret) altijd in beeld blijft als het heen en weer huppelt
+        // Het flesje krijgt een vaste grootte op het scherm, zodat het altijd goed zichtbaar is,
+        // hoe klein of hoe ver het echte flesje ook is.
         Transform cam = Camera.main.transform;
-        Vector3 toCamera = Vector3.ProjectOnPlane(cam.position - target.WorldBottom, target.WorldUp).normalized;
-        Vector3 basePos = target.WorldBottom + toCamera * (target.WorldWidth * 0.5f + H * 0.35f);
-        baseLocal = target.transform.InverseTransformPoint(basePos);
+        distance = Mathf.Clamp(cam.InverseTransformPoint(target.WorldCenter).z, 0.15f, 2f);
+        bottleHeight = ViewSize.y * bottleOnScreen;
+        anchor = WantedAnchor();
 
-        // 3D-flesje als kind van het target, zodat het meebeweegt met het echte flesje
-        float parentScale = Mathf.Max(0.0001f, target.transform.lossyScale.x);
-        GameObject holder = new GameObject("CatchBottle");
-        holder.transform.SetParent(target.transform, false);
-        holder.transform.position = basePos;
-        bottle = holder;
-        Color glass = new Color(0.30f, 0.16f, 0.06f);
-        BottleBuilder.Build(holder.transform, glass, beer.GetColor(), H * 0.75f / parentScale);
+        // Geen kind van het target, want dan zou Vuforia het verbergen telkens als het etiket even kwijt is.
+        bottle = new GameObject("CatchBottle");
+        BottleBuilder.Build(bottle.transform, beer.id, beer.GetColor(), bottleHeight);
+        MoveBottle();
 
         CreateCap();
         CreateConfetti();
@@ -102,7 +112,7 @@ public class CatchGame : MonoBehaviour
         if (wasPlaying && showCard)
         {
             ScanManager scanManager = FindFirstObjectByType<ScanManager>();
-            if (scanManager != null && target != null && target.IsTracked) scanManager.OnBeerFound(target);
+            if (scanManager != null) scanManager.ShowCardAgain();
         }
     }
 
@@ -120,30 +130,39 @@ public class CatchGame : MonoBehaviour
         }
     }
 
+    // Waar het flesje op het scherm hoort: bij het echte flesje, maar altijd volledig in beeld
+    private Vector2 WantedAnchor()
+    {
+        Vector3 local = Camera.main.transform.InverseTransformPoint(target.WorldBottom);
+        if (local.z < 0.02f) return anchor;
+        Matrix4x4 m = Camera.main.projectionMatrix;
+        Vector2 screen = new Vector2(local.x / local.z * m.m00, local.y / local.z * m.m11) * 0.5f;
+        return new Vector2(Mathf.Clamp(screen.x, -0.12f, 0.12f), Mathf.Clamp(screen.y, -0.22f, -0.05f));
+    }
+
     // Het flesje huppelt (|sin|) en schuift heen en weer (sin), steeds sneller na elke misser.
     private void MoveBottle()
     {
         if (finished) return;
         float t = (Time.time - startTime) * speed;
         Transform cam = Camera.main.transform;
-        Vector3 up = target.WorldUp;
-        Vector3 right = Vector3.ProjectOnPlane(cam.right, up).normalized;
 
-        Vector3 basePos = target.transform.TransformPoint(baseLocal);
-        float side = Mathf.Sin(t * 1.4f) * H * 0.4f;
-        float hop = Mathf.Abs(Mathf.Sin(t * 4.5f)) * H * 0.22f;
-        bottle.transform.position = basePos + right * side + up * hop;
+        // Het echte flesje rustig volgen (trillingen van de tracking wegfilteren)
+        if (target.IsTracked) anchor = Vector2.Lerp(anchor, WantedAnchor(), 1f - Mathf.Exp(-2f * Time.deltaTime));
+
+        Vector2 view = ViewSize;
+        float side = Mathf.Sin(t * 1.4f) * 0.26f;
+        float hop = Mathf.Abs(Mathf.Sin(t * 4.5f)) * 0.08f;
+        bottle.transform.position = cam.TransformPoint(new Vector3((anchor.x + side) * view.x, (anchor.y + hop) * view.y, distance));
 
         // Een beetje kantelen in de richting waarin het beweegt (cosinus = helling van de sinus)
         float tilt = Mathf.Cos(t * 1.4f) * 12f;
-        Vector3 forward = Vector3.ProjectOnPlane(cam.position - basePos, up).normalized;
-        if (forward == Vector3.zero) forward = Vector3.ProjectOnPlane(target.transform.forward, up).normalized;
-        bottle.transform.rotation = Quaternion.AngleAxis(tilt, forward) * Quaternion.LookRotation(forward, up);
+        bottle.transform.rotation = Quaternion.AngleAxis(tilt, -cam.forward) * Quaternion.LookRotation(-cam.forward, cam.up);
     }
 
     private Vector3 BottleCenter
     {
-        get { return bottle.transform.position + target.WorldUp * (H * 0.75f * 0.45f); }
+        get { return bottle.transform.position + Camera.main.transform.up * (H * 0.45f); }
     }
 
     private float DistanceToBottle
@@ -157,7 +176,7 @@ public class CatchGame : MonoBehaviour
     {
         cap = new GameObject("ThrowCap");
         GameObject visual = BottleBuilder.BuildCap(cap.transform, Vector3.zero, 1f);
-        visual.transform.localRotation = Quaternion.Euler(70, 0, 0);
+        visual.transform.localRotation = Quaternion.Euler(-70, 0, 0);   // bovenkant naar de camera
         HoldCapInFrontOfCamera();
     }
 
@@ -167,10 +186,10 @@ public class CatchGame : MonoBehaviour
         if (cap == null) return;
         Transform cam = Camera.main.transform;
         float d = Mathf.Max(DistanceToBottle * 0.35f, 0.05f);
-        cap.transform.position = cam.position + cam.forward * d - cam.up * (d * 0.45f);
+        float viewHeight = 2f * d / Camera.main.projectionMatrix.m11;
+        cap.transform.position = cam.position + cam.forward * d - cam.up * (viewHeight * 0.38f);
         cap.transform.rotation = cam.rotation;
-        // Dop even groot laten lijken als een echte dop naast het flesje
-        cap.transform.localScale = Vector3.one * (H * 0.16f * d / DistanceToBottle);
+        cap.transform.localScale = Vector3.one * (viewHeight * 0.09f);   // groot genoeg om vast te pakken
         cap.SetActive(true);
     }
 
@@ -211,7 +230,7 @@ public class CatchGame : MonoBehaviour
         Ray ray = cam.ScreenPointToRay(aimScreen);
         Vector3 end = ray.GetPoint(DistanceToBottle);
         Vector3 up = cam.transform.up;
-        float arc = H * 0.5f;
+        float arc = H * 0.3f;
 
         bool hit = false;
         float time = 0;
@@ -222,11 +241,11 @@ public class CatchGame : MonoBehaviour
             // Parabool: rechte lijn + boogje 4·t·(1-t)
             Vector3 pos = Vector3.Lerp(start, end, t) + up * (4 * t * (1 - t) * arc);
             cap.transform.position = pos;
-            cap.transform.localScale = Vector3.Lerp(startScale, Vector3.one * (H * 0.16f), t);
+            cap.transform.localScale = Vector3.Lerp(startScale, Vector3.one * (H * 0.14f), t);
             cap.transform.Rotate(0, 0, 900 * Time.deltaTime, Space.Self);
 
             // Raak? (afstand tussen dop en flesje)
-            if (t > 0.6f && Vector3.Distance(pos, BottleCenter) < H * 0.32f)
+            if (t > 0.6f && Vector3.Distance(pos, BottleCenter) < H * 0.4f)
             {
                 hit = true;
                 break;
@@ -250,7 +269,7 @@ public class CatchGame : MonoBehaviour
         if (sounds != null) sounds.Play(sounds.miss);
 
         // Dop valt naar beneden
-        Vector3 down = -target.WorldUp;
+        Vector3 down = -Camera.main.transform.up;
         float time = 0;
         while (time < 0.5f && cap != null)
         {
@@ -287,7 +306,7 @@ public class CatchGame : MonoBehaviour
             time += Time.deltaTime;
             float t = time / 0.8f;
             bottle.transform.localScale = startScale * (1 - t * t);
-            bottle.transform.Rotate(target.WorldUp, 720 * Time.deltaTime, Space.World);
+            bottle.transform.Rotate(Camera.main.transform.up, 720 * Time.deltaTime, Space.World);
             yield return null;
         }
         bottle.SetActive(false);
@@ -309,13 +328,13 @@ public class CatchGame : MonoBehaviour
         if (sounds != null) sounds.Play(sounds.escaped);
 
         // Flesje huppelt weg
-        Vector3 away = Vector3.ProjectOnPlane(Camera.main.transform.right, target.WorldUp).normalized;
+        Transform cam = Camera.main.transform;
         float time = 0;
         while (time < 1f && bottle != null)
         {
             time += Time.deltaTime;
-            bottle.transform.position += away * H * 3f * Time.deltaTime
-                + target.WorldUp * Mathf.Cos(time * 18f) * H * 0.04f;
+            bottle.transform.position += cam.right * H * 2f * Time.deltaTime
+                + cam.up * Mathf.Cos(time * 18f) * H * 0.6f * Time.deltaTime;
             yield return null;
         }
 
@@ -342,7 +361,7 @@ public class CatchGame : MonoBehaviour
         main.startSize = new ParticleSystem.MinMaxCurve(h * 0.03f, h * 0.07f);
         main.gravityModifier = 0;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.startColor = new ParticleSystem.MinMaxGradient(UIKit.Accent, beer.GetColor());
+        main.startColor = new ParticleSystem.MinMaxGradient(UIKit.Yellow, beer.GetColor());
         main.maxParticles = 200;
 
         ParticleSystem.EmissionModule emission = confetti.emission;

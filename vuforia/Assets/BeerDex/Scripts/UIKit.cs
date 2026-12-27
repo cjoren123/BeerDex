@@ -10,35 +10,59 @@ using UnityEngine.UI;
 /// </summary>
 public static class UIKit
 {
-    // Kleuren van de app (bruin + goud, zoals bier)
-    public static readonly Color Background = new Color32(0x1C, 0x14, 0x10, 0xFF);
-    public static readonly Color Surface = new Color32(0x2B, 0x20, 0x19, 0xFF);
-    public static readonly Color SurfaceLight = new Color32(0x3B, 0x2D, 0x23, 0xFF);
-    public static readonly Color Accent = new Color32(0xF2, 0xA9, 0x00, 0xFF);
-    public static readonly Color AccentDark = new Color32(0xB3, 0x6B, 0x00, 0xFF);
-    public static readonly Color TextColor = new Color32(0xFF, 0xF4, 0xE0, 0xFF);
-    public static readonly Color TextMuted = new Color32(0xC8, 0xB8, 0xA0, 0xFF);
-    public static readonly Color Danger = new Color32(0xE5, 0x4B, 0x4B, 0xFF);
-    public static readonly Color Success = new Color32(0x5C, 0xC2, 0x6B, 0xFF);
+    // Huisstijl "Verzamelalbum", dezelfde kleuren als AlbumColors in Flutter (album_style.dart)
+    public static readonly Color Paper = new Color32(0xEF, 0xEB, 0xE1, 0xFF);
+    public static readonly Color PaperDark = new Color32(0xD8, 0xD2, 0xC4, 0xFF);
+    public static readonly Color Ink = new Color32(0x16, 0x15, 0x14, 0xFF);
+    public static readonly Color Red = new Color32(0xD2, 0x3A, 0x2A, 0xFF);
+    public static readonly Color Yellow = new Color32(0xF2, 0xC2, 0x30, 0xFF);
+    public static readonly Color White = new Color32(0xFF, 0xFF, 0xFF, 0xFF);
+    public static readonly Color Muted = new Color32(0x6B, 0x65, 0x5C, 0xFF);
+    public static readonly Color Slot = new Color32(0xA9, 0xA2, 0x96, 0xFF);
+    public static readonly Color StarGold = new Color32(0xC9, 0x9A, 0x14, 0xFF);
 
-    private static Font font;
-    public static Font Font
+    // Dezelfde lettertypes als in de Flutter-app (Resources/Fonts)
+    private static Font bodyFont, titleFont, numberFont;
+    public static Font BodyFont { get { return LoadFont(ref bodyFont, "Archivo"); } }
+    public static Font TitleFont { get { return LoadFont(ref titleFont, "ArchivoBlack-Regular"); } }
+    public static Font NumberFont { get { return LoadFont(ref numberFont, "BebasNeue-Regular"); } }
+
+    private static Font LoadFont(ref Font font, string file)
     {
-        get
-        {
-            if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            return font;
-        }
+        if (font == null) font = Resources.Load<Font>("Fonts/" + file);
+        if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return font;
     }
 
     // ------------------------------------------------------------------ sprites
 
-    private static Sprite rounded, circle, star, heart;
+    private static Sprite rounded, circle, star, heart, dashedSlot;
 
     public static Sprite Rounded { get { if (rounded == null) rounded = MakeRounded(64, 18); return rounded; } }
     public static Sprite Circle { get { if (circle == null) circle = MakeShape(128, CircleAlpha); return circle; } }
     public static Sprite Star { get { if (star == null) star = MakeShape(128, StarAlpha); return star; } }
     public static Sprite Heart { get { if (heart == null) heart = MakeShape(128, HeartAlpha); return heart; } }
+
+    // Leeg vakje in het album: papier met een grijze stippellijn (_DashedBorder in Flutter)
+    public static Sprite DashedSlot { get { if (dashedSlot == null) dashedSlot = MakeDashed(154, 225); return dashedSlot; } }
+
+    private static Sprite MakeDashed(int width, int height)
+    {
+        Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color fill = new Color32(0xE5, 0xE0, 0xD3, 0xFF);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                bool side = x < 3 || x >= width - 3;
+                bool edge = side || y < 3 || y >= height - 3;
+                tex.SetPixel(x, y, edge && (side ? y : x) % 17 < 9 ? Slot : fill);
+            }
+        }
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100);
+    }
 
     private static Sprite MakeRounded(int size, int radius)
     {
@@ -197,7 +221,7 @@ public static class UIKit
     {
         RectTransform rt = Rect(parent, "Text");
         Text t = rt.gameObject.AddComponent<Text>();
-        t.font = Font;
+        t.font = BodyFont;
         t.text = text;
         t.fontSize = size;
         t.color = color;
@@ -233,21 +257,21 @@ public static class UIKit
 
     public static InputField Input(Transform parent, string placeholder, InputField.ContentType contentType)
     {
-        Image bg = Panel(parent, "InputField", SurfaceLight, true);
+        Image bg = Panel(parent, "InputField", White, true);
         InputField field = bg.gameObject.AddComponent<InputField>();
 
-        Text text = Label(bg.transform, "", 34, TextColor);
+        Text text = Label(bg.transform, "", 34, Ink);
         Stretch(text.rectTransform, 28, 28, 8, 8);
         text.supportRichText = false;
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-        Text ph = Label(bg.transform, placeholder, 34, TextMuted, TextAnchor.MiddleLeft, FontStyle.Italic);
+        Text ph = Label(bg.transform, placeholder, 34, Muted, TextAnchor.MiddleLeft, FontStyle.Italic);
         Stretch(ph.rectTransform, 28, 28, 8, 8);
 
         field.textComponent = text;
         field.placeholder = ph;
         field.contentType = contentType;
-        field.caretColor = Accent;
+        field.caretColor = Ink;
         return field;
     }
 
@@ -328,29 +352,79 @@ public static class UIKit
         }
     }
 
-    // Balkje van 0 tot 5 voor het smaakprofiel
-    public static void TasteBar(Transform parent, string label, int value, Color color, float height, int fontSize)
+    // Titel in Archivo Black, altijd in hoofdletters (AlbumText.title in Flutter)
+    public static Text Title(Transform parent, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleLeft)
     {
-        HorizontalLayoutGroup row = Row(parent, height, 16);
+        Text t = Label(parent, text.ToUpper(), size, color, align);
+        t.font = TitleFont;
+        return t;
+    }
+
+    // Nummers en labels in Bebas Neue (AlbumText.number in Flutter)
+    public static Text Number(Transform parent, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleLeft)
+    {
+        Text t = Label(parent, text.ToUpper(), size, color, align);
+        t.font = NumberFont;
+        return t;
+    }
+
+    // Tekst kleiner maken als ze niet past
+    public static void Fit(Text t, int minSize)
+    {
+        t.resizeTextForBestFit = true;
+        t.resizeTextMinSize = minSize;
+        t.resizeTextMaxSize = t.fontSize;
+        t.verticalOverflow = VerticalWrapMode.Truncate;
+    }
+
+    // Kruisje uit twee gedraaide balkjes
+    public static void Cross(Transform parent, float length, float thickness)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            Image bar = Panel(parent, "Cross", Ink);
+            bar.raycastTarget = false;
+            Place(bar.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(length, thickness));
+            bar.transform.localRotation = Quaternion.Euler(0, 0, i == 0 ? 45 : -45);
+        }
+    }
+
+    // Vlak met een dikke zwarte rand en een harde schaduw (stickerBox in Flutter).
+    // Geeft het gekleurde vlak terug; de rand is de parent daarvan.
+    public static Image Sticker(Transform parent, string name, Color color, float border = 5, float shadow = 8)
+    {
+        Image edge = Panel(parent, name, Ink);
+        if (shadow > 0)
+        {
+            Shadow s = edge.gameObject.AddComponent<Shadow>();
+            s.effectColor = Ink;
+            s.effectDistance = new Vector2(shadow, -shadow);
+            s.useGraphicAlpha = false;
+        }
+        Image fill = Panel(edge.transform, "Fill", color);
+        Stretch(fill.rectTransform, border, border, border, border);
+        return fill;
+    }
+
+    // Smaakbalkje in vijf blokjes, bv. BITTER ■■■□□ 3/5 (TasteBar in Flutter)
+    public static void TasteBar(Transform parent, string label, int value, float height)
+    {
+        HorizontalLayoutGroup row = Row(parent, height, 5);
         row.childForceExpandWidth = false;
+        row.childForceExpandHeight = false;
 
-        Text name = Label(row.transform, label, fontSize, TextMuted);
-        Size(name, height, fontSize * 5);
-
-        Image track = Panel(row.transform, "Track", SurfaceLight, true);
-        LayoutElement le = Size(track, height * 0.5f);
-        le.flexibleWidth = 1;
-
-        Image fill = Panel(track.transform, "Fill", color, true);
-        fill.rectTransform.anchorMin = Vector2.zero;
-        fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(value / 5f), 1);
-        fill.rectTransform.offsetMin = Vector2.zero;
-        fill.rectTransform.offsetMax = Vector2.zero;
+        Size(Title(row.transform, label, 23, Ink), height, 150);
+        for (int i = 0; i < 5; i++)
+        {
+            Image block = Panel(row.transform, "Block" + (i + 1), i < value ? Red : PaperDark);
+            Size(block, height * 0.62f).flexibleWidth = 1;
+        }
+        Size(Number(row.transform, value + "/5", 34, Ink, TextAnchor.MiddleRight), height, 60);
     }
 
     public static Color Readable(Color background)
     {
         float lum = 0.299f * background.r + 0.587f * background.g + 0.114f * background.b;
-        return lum > 0.55f ? new Color(0.12f, 0.08f, 0.05f) : TextColor;
+        return lum > 0.55f ? Ink : White;
     }
 }
