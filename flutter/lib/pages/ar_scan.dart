@@ -6,9 +6,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_embed_unity/flutter_embed_unity.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/beer.dart';
 import '../models/beer_status.dart';
+import '../repositories/ar_changes.dart';
 import '../services/auth_service.dart';
 import 'beer_detail.dart';
 import '../widgets/album_button.dart';
@@ -16,11 +18,11 @@ import '../widgets/album_style.dart';
 import '../widgets/num_badge.dart';
 
 /// Opent de AR-scanner. Werkt alleen op Android (Unity/Vuforia-export).
-void openArScan(
+Future<void> openArScan(
   BuildContext context, {
   required List<Beer> beers,
   required Map<String, BeerStatus> statuses,
-}) {
+}) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('De AR-scanner werkt alleen op Android.')),
@@ -30,6 +32,19 @@ void openArScan(
   if (beers.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Nog geen bieren geladen. Probeer zo opnieuw.')),
+    );
+    return;
+  }
+  // Eerst de camera vragen: Unity krijgt in Flutter het antwoord op zijn eigen vraag niet,
+  // waardoor Vuforia niet start en het beeld zwart blijft.
+  final camera = await Permission.camera.request();
+  if (!context.mounted) return;
+  if (!camera.isGranted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Zonder camera kan je niet scannen.'),
+        action: SnackBarAction(label: 'Instellingen', onPressed: openAppSettings),
+      ),
     );
     return;
   }
@@ -45,7 +60,7 @@ void openArScan(
 
 /// AR-scanner: toont de Unity/Vuforia-scène met EmbedUnity (workshop 3).
 /// Flutter stuurt de bieren + status naar Unity; Unity schrijft zelf naar Firestore
-/// met een vers ID-token dat Flutter per schrijfactie meegeeft.
+/// met een ID-token dat Flutter per schrijfactie meegeeft.
 class ArScanPage extends StatefulWidget {
   const ArScanPage({super.key, required this.beers, required this.statuses});
   final List<Beer> beers;
@@ -127,11 +142,14 @@ class _ArScanPageState extends State<ArScanPage> {
           trackingText = trackedBeer == null
               ? 'Richt je camera op het etiket'
               : '${trackedBeer!.name} herkend';
+          if (trackedBeer != null) statusText = ''; // "Richt je camera..." is dan niet meer nodig
         });
       case 'save':
         _authoriseSave(decoded['writeId'] as String? ?? '');
       case 'saved':
-        _showSaved(decoded['field'] as String? ?? '', beerId, value);
+        final field = decoded['field'] as String? ?? '';
+        ArChanges.instance.saved(sessionUid ?? '', beerId, field, value);
+        _showSaved(field, beerId, value);
       case 'catch':
         setState(() {
           catching = value == 'started';
@@ -169,7 +187,7 @@ class _ArScanPageState extends State<ArScanPage> {
         sendToUnity(bridge, 'CancelSave', cancel);
         return;
       }
-      final token = await authService.freshIdToken();
+      final token = await authService.validIdToken();
       if (!mounted) return;
       if (token == null) {
         sendToUnity(bridge, 'CancelSave', cancel);
@@ -203,10 +221,6 @@ class _ArScanPageState extends State<ArScanPage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void _startCatch() {
-    sendToUnity(bridge, 'StartCatch', jsonEncode({'sessionId': sessionId}));
-  }
-
   void _openDetail(Beer beer) {
     final index = widget.beers.indexWhere((b) => b.id == beer.id);
     Navigator.of(context).pushReplacement(
@@ -230,6 +244,24 @@ class _ArScanPageState extends State<ArScanPage> {
             child: Stack(
               children: [
                 Positioned.fill(child: EmbedUnity(onMessageFromUnity: _onMessageFromUnity)),
+                // Tot de Unity-scène geladen is: eigen laadscherm over het Unity-logo
+                if (!unityReady)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: AlbumColors.ink,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const CircularProgressIndicator(color: AlbumColors.yellow),
+                          const SizedBox(height: 20),
+                          Text(
+                            'CAMERA STARTEN...',
+                            style: AlbumText.title(18, color: AlbumColors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 16,
                   top: MediaQuery.paddingOf(context).top + 12,
@@ -276,25 +308,13 @@ class _ArScanPageState extends State<ArScanPage> {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AlbumButton(
-                            label: 'Vang dit bier!',
-                            onPressed: beer != null && unityReady && !catching
-                                ? _startCatch
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        AlbumButton(
-                          label: 'Details',
-                          color: AlbumColors.white,
-                          onPressed: beer != null && !catching
-                              ? () => _openDetail(beer)
-                              : null,
-                        ),
-                      ],
+                    // Vangen gebeurt met de knop op het AR-kaartje
+                    AlbumButton(
+                      label: 'Details',
+                      color: AlbumColors.white,
+                      onPressed: beer != null && !catching
+                          ? () => _openDetail(beer)
+                          : null,
                     ),
                   ],
                 ),

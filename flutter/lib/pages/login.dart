@@ -118,7 +118,13 @@ class _LoginPageState extends State<LoginPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text('BEERDEX', style: AlbumText.title(44)),
+                      // Kleiner als het niet past (klein scherm of grote letters op de gsm)
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('BEERDEX', style: AlbumText.title(44)),
+                        ),
+                      ),
                       const SizedBox(width: 10),
                       const Padding(
                         padding: EdgeInsets.only(bottom: 10),

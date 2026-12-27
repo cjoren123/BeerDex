@@ -114,11 +114,14 @@ class EmptySlot extends StatelessWidget {
             children: [
               Text(number, style: AlbumText.number(30, color: AlbumColors.slot)),
               const SizedBox(height: 2),
-              Text(
-                style.toUpperCase(),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                style: AlbumText.body(10, color: const Color(0xFF8E877B), weight: 600),
+              // Elk woord op een regel en kleiner als het niet past, zodat een woord nooit breekt
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  style.toUpperCase().replaceFirst(' ', '\n'),
+                  textAlign: TextAlign.center,
+                  style: AlbumText.body(10, color: const Color(0xFF8E877B), weight: 600),
+                ),
               ),
             ],
           ),

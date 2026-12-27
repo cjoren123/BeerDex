@@ -16,6 +16,7 @@ dependencies:
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.1.0
   flutter_embed_unity: 2.0.0
+  permission_handler: 12.0.0
 
 dev_dependencies:
   flutter_test:
@@ -28,6 +29,8 @@ flutter:
 
   assets:
     - assets/photos/
+    - assets/photos/bieren/
+    - assets/photos/glazen/
 
   fonts:
     - family: Archivo

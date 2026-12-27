@@ -21,8 +21,10 @@ class AuthService {
     return credential.user!;
   }
 
-  /// Vers ID-token voor de AR-component (Unity schrijft via de Firestore REST-API).
-  Future<String?> freshIdToken() async => _auth.currentUser?.getIdToken(true);
+  /// Geldig ID-token voor de AR-component (Unity schrijft via de Firestore REST-API).
+  /// Zonder `true` (anders dan in workshop 3): Firebase vernieuwt het token zelf als het bijna
+  /// verlopen is. Bij elke keer forceren herstart Firestore zijn snapshots() en loopt het album achter.
+  Future<String?> validIdToken() async => _auth.currentUser?.getIdToken();
 
   Future<void> signOut() {
     return _auth.signOut();

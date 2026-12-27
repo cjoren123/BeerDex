@@ -10,7 +10,7 @@ using UnityEngine.Scripting;
 /// Brug tussen Flutter en Unity (zoals MatchMakerBridge in workshop 3).
 /// Hangt aan het GameObject "FlutterBridge": Flutter roept de methodes aan met sendToUnity("FlutterBridge", ...).
 ///
-/// Flutter -> Unity: RequestReady, LoadBeers, StartCatch, CommitSave, CancelSave, ClearSession
+/// Flutter -> Unity: RequestReady, LoadBeers, CommitSave, CancelSave, ClearSession
 /// Unity -> Flutter: ready, tracking, save, saved, status, catch, error
 ///
 /// Unity schrijft zelf naar Firestore (REST :commit). Voor elke schrijfactie vraagt Unity met "save"
@@ -225,15 +225,7 @@ public class BeerDexBridge : MonoBehaviour
         Status("Richt je camera op het etiket van een flesje");
     }
 
-    [Preserve]
-    public void StartCatch(string json)
-    {
-        var data = JObject.Parse(json);
-        if ((string)data["sessionId"] != sessionId) return;
-        StartCatchGame();
-    }
-
-    // Ook opgeroepen door de knop "Vang dit bier!" op het AR-kaartje
+    // Opgeroepen door de knop "Vang dit bier!" op het AR-kaartje
     public void StartCatchGame()
     {
         if (catchGame.IsPlaying) return;
